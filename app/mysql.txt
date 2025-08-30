@@ -1,0 +1,65 @@
+CREATE TABLE public.mylava_chatbot_helpdesk (
+    id SERIAL PRIMARY KEY,
+    issue_description TEXT NULL,
+    solution_provided TEXT NULL,
+    status VARCHAR(50) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Add the synced_to_milvus boolean column
+ALTER TABLE public.mylava_chatbot_helpdesk 
+ADD COLUMN synced_to_milvus BOOLEAN DEFAULT FALSE;
+
+-- Add the milvus_sync_date timestamp column
+ALTER TABLE public.mylava_chatbot_helpdesk 
+ADD COLUMN milvus_sync_date TIMESTAMP NULL;
+
+-- Optional: Add an index for better query performance
+CREATE INDEX idx_mylava_chatbot_helpdesk_synced ON public.mylava_chatbot_helpdesk(synced_to_milvus);
+
+----------------------------------------------------------------------------------------------
+
+
+-- Create the feedback table with the same structure as the helpdesk table
+CREATE TABLE public.mylava_chatbot_feedback (
+    id SERIAL PRIMARY KEY,
+    issue_description TEXT NOT NULL,
+    solution_provided TEXT NOT NULL,
+    status VARCHAR(50) DEFAULT 'Not Approved',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Create an index on status for faster queries
+CREATE INDEX IF NOT EXISTS idx_feedback_status ON mylava_chatbot_feedback(status);
+
+-- Optional: Create a trigger to update the updated_at column
+CREATE OR REPLACE FUNCTION update_updated_at_column()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = CURRENT_TIMESTAMP;
+    RETURN NEW;
+END;
+$$ language 'plpgsql';
+
+CREATE TRIGGER update_feedback_updated_at 
+    BEFORE UPDATE ON mylava_chatbot_feedback 
+    FOR EACH ROW 
+    EXECUTE FUNCTION update_updated_at_column();
+
+----------------------------------------------------------
+
+-- Create the new table to store user questions
+CREATE TABLE public.mylava_chatbot_user_queries (
+    id SERIAL PRIMARY KEY,
+    user_id VARCHAR(255) NOT NULL,
+    question TEXT NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Add an index on user_id for faster lookups
+CREATE INDEX idx_user_queries_user_id ON public.mylava_chatbot_user_queries(user_id);
+
+-- Optional: Add a comment to describe the table's purpose
+COMMENT ON TABLE public.mylava_chatbot_user_queries IS 'Stores every question asked by users to the Mylava chatbot.';
